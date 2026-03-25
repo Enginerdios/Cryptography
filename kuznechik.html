@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Шифр Кузнечик - ГОСТ Р 34.12-2015</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", Tahoma, sans-serif;
+    background: #f4f5f7;
+    color: #333;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 700px; margin: 30px auto; padding: 0 15px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .desc { color: #777; font-size: 13px; margin-bottom: 20px; }
+  .card {
+    background: #fff; border: 1px solid #ddd;
+    border-radius: 8px; padding: 20px; margin-bottom: 16px;
+  }
+  .card h2 { font-size: 15px; margin-bottom: 12px; color: #444; }
+  .btn-group {
+    display: flex; border: 1px solid #ccc;
+    border-radius: 6px; overflow: hidden; margin-bottom: 14px;
+  }
+  .btn-group button {
+    flex: 1; padding: 8px 0; border: none;
+    background: #fafafa; font-size: 13px; cursor: pointer;
+    color: #555; transition: background 0.15s;
+  }
+  .btn-group button:not(:last-child) { border-right: 1px solid #ccc; }
+  .btn-group button.sel { background: #4a7dff; color: #fff; }
+  .btn-group button:hover:not(.sel) { background: #eef1f5; }
+  label { display: block; font-size: 12px; font-weight: 600; color: #666; margin-bottom: 4px; }
+  input[type="text"], textarea {
+    width: 100%; border: 1px solid #ccc; border-radius: 5px;
+    padding: 8px 10px; font-family: Consolas, "Courier New", monospace;
+    font-size: 13px; color: #333; outline: none; transition: border-color 0.2s;
+  }
+  input[type="text"]:focus, textarea:focus { border-color: #4a7dff; }
+  textarea { resize: vertical; min-height: 80px; }
+  .field { margin-bottom: 12px; }
+  .field-row { display: flex; justify-content: space-between; align-items: center; }
+  .hint { font-size: 11px; color: #999; margin-top: 2px; text-align: right; }
+  .hint.ok { color: #2a9d2a; }
+  .hint.warn { color: #cc8800; }
+  .link-btn {
+    background: none; border: none; color: #4a7dff;
+    font-size: 11px; cursor: pointer; padding: 0;
+  }
+  .link-btn:hover { text-decoration: underline; }
+  .file-area {
+    border: 1px dashed #bbb; border-radius: 5px; padding: 20px;
+    text-align: center; cursor: pointer; color: #999; font-size: 13px;
+    transition: border-color 0.2s;
+  }
+  .file-area:hover { border-color: #4a7dff; }
+  .file-area.picked { border-style: solid; color: #4a7dff; }
+  .go-btn {
+    width: 100%; padding: 11px; border: none; border-radius: 6px;
+    background: #4a7dff; color: #fff; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: background 0.2s;
+  }
+  .go-btn:hover { background: #3a6ae0; }
+  .go-btn:disabled { background: #a0b8f0; cursor: wait; }
+  .err {
+    color: #d44; font-size: 13px; margin-top: 10px; padding: 8px 10px;
+    background: #ffeaea; border: 1px solid #f5c6c6; border-radius: 5px;
+  }
+  .out-box {
+    margin-top: 14px; padding: 14px; background: #f9f9f9;
+    border: 1px solid #e0e0e0; border-radius: 6px;
+  }
+  .out-box .title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .out-box .title-row span { font-size: 13px; font-weight: 600; color: #555; }
+  .hex-out {
+    font-family: Consolas, "Courier New", monospace; font-size: 12px;
+    word-break: break-all; color: #2a5db0; background: #fff;
+    border: 1px solid #e5e5e5; border-radius: 4px; padding: 10px;
+    max-height: 180px; overflow-y: auto; line-height: 1.7;
+  }
+  .text-out {
+    font-family: Consolas, "Courier New", monospace; font-size: 13px;
+    color: #2a7d2a; background: #fff; border: 1px solid #e5e5e5;
+    border-radius: 4px; padding: 10px; margin-top: 8px;
+  }
+  .meta { font-size: 11px; color: #aaa; margin-top: 6px; }
+  .test-box {
+    background: #f8fafb; border: 1px solid #dde3e8; border-radius: 6px;
+    padding: 14px; margin-bottom: 16px;
+    font-family: Consolas, "Courier New", monospace; font-size: 12px; line-height: 1.7;
+  }
+  .test-ok { color: #2a9d2a; }
+  .test-fail { color: #d44; }
+  .test-muted { color: #999; }
+  .footer {
+    text-align: center; color: #bbb; font-size: 11px;
+    margin-top: 10px; padding-bottom: 30px;
+  }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <h1>Шифр "Кузнечик"</h1>
+  <p class="desc">ГОСТ Р 34.12-2015 - Блок 128 бит - Ключ 256 бит - 10 раундов (SP-сеть)</p>
+
+  <div style="margin-bottom:14px">
+    <button class="link-btn" onclick="runTest()" style="font-size:13px">Запустить тест по ГОСТ</button>
+  </div>
+  <div id="testBox" class="test-box hidden"></div>
+
+  <div class="card">
+    <h2>Параметры</h2>
+
+    <label>Операция</label>
+    <div class="btn-group" id="actGrp">
+      <button class="sel" onclick="setAct('encrypt')">Зашифровать</button>
+      <button onclick="setAct('decrypt')">Расшифровать</button>
+    </div>
+
+    <label>Режим</label>
+    <div class="btn-group" id="modeGrp">
+      <button class="sel" onclick="setMode('ECB')">ECB</button>
+      <button onclick="setMode('CBC')">CBC</button>
+      <button onclick="setMode('CTR')">CTR</button>
+      <button onclick="setMode('OFB')">OFB</button>
+      <button onclick="setMode('CFB')">CFB</button>
+    </div>
+    <div id="modeHint" style="font-size:11px;color:#999;margin:-8px 0 14px">
+      ECB - режим простой замены (блоки шифруются независимо)
+    </div>
+
+    <div class="field">
+      <div class="field-row">
+        <label>Ключ (hex, 256 бит)</label>
+        <button class="link-btn" onclick="genKey()">сгенерировать</button>
+      </div>
+      <input type="text" id="keyIn" value="8899aabbccddeeff0011223344556677fedcba98765432100123456789abcdef"
+        oninput="hexFilter(this,64)" placeholder="64 hex-символа">
+      <div class="hint ok" id="keyCnt">64/64</div>
+    </div>
+
+    <div class="field" id="ivBlock">
+      <div class="field-row">
+        <label>IV - вектор инициализации (hex, 128 бит)</label>
+        <button class="link-btn" onclick="genIV()">сгенерировать</button>
+      </div>
+      <input type="text" id="ivIn" oninput="hexFilter(this,32)" placeholder="32 hex-символа">
+      <div class="hint" id="ivCnt">0/32</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Входные данные</h2>
+    <div class="btn-group" id="inGrp" style="width:200px">
+      <button class="sel" onclick="setInType('text')">Текст</button>
+      <button onclick="setInType('file')">Файл</button>
+    </div>
+    <div id="textWrap">
+      <textarea id="textIn" placeholder="Введите текст..."></textarea>
+    </div>
+    <div id="fileWrap" class="hidden">
+      <div class="file-area" id="fileArea" onclick="document.getElementById('fileHid').click()">
+        <input type="file" id="fileHid" style="display:none" onchange="pickFile(this)">
+        <span id="fileLbl">Нажмите, чтобы выбрать файл</span>
+      </div>
+    </div>
+  </div>
+
+  <button class="go-btn" id="goBtn" onclick="doProcess()">Зашифровать</button>
+
+  <div id="errBox" class="err hidden"></div>
+
+  <div id="outBox" class="out-box hidden">
+    <div class="title-row">
+      <span id="outTitle">Результат</span>
+      <div>
+        <button class="link-btn" onclick="copyHex()">копировать</button>
+        &nbsp;
+        <button class="link-btn" onclick="downloadRes()">скачать файл</button>
+      </div>
+    </div>
+    <div class="hex-out" id="hexOut"></div>
+    <div id="txtOutWrap" class="hidden">
+      <div class="text-out" id="txtOut"></div>
+    </div>
+    <div class="meta" id="outMeta"></div>
+  </div>
+
+  <div class="footer">Практическая работа 1 - Криптографические методы защиты информации</div>
+</div>
+
+<script>
+// Шифр "Кузнечик" - ГОСТ Р 34.12-2015
+
+// Таблица замен pi из стандарта
+var pi = [252,238,221,17,207,110,49,22,251,196,250,218,35,197,4,77,233,119,240,219,147,46,153,186,23,54,241,187,20,205,95,193,249,24,101,90,226,92,239,33,129,28,60,66,139,1,142,79,5,132,2,174,227,106,143,160,6,11,237,152,127,212,211,31,235,52,44,81,234,200,72,171,242,42,104,162,253,58,206,204,181,112,14,86,8,12,118,18,191,114,19,71,156,183,93,135,21,161,150,41,16,123,154,199,243,145,120,111,157,158,178,177,50,117,25,61,255,53,138,126,109,84,198,128,195,189,13,87,223,245,36,169,62,168,67,201,215,121,214,246,124,34,185,3,224,15,236,222,122,148,176,188,220,232,40,80,78,51,10,74,167,151,96,115,30,0,98,68,26,184,56,130,100,159,38,65,173,69,70,146,39,94,85,47,140,163,165,125,105,213,149,59,7,88,179,64,134,172,29,247,48,55,107,228,136,217,231,137,225,27,131,73,76,63,248,254,141,83,170,144,202,216,133,97,32,113,103,164,45,43,9,91,203,155,37,208,190,229,108,82,89,166,116,210,230,244,180,192,209,102,175,194,57,75,99,182];
+
+// обратная таблица
+var pi_inv = new Array(256);
+for (var i = 0; i < 256; i++) pi_inv[pi[i]] = i;
+
+// коэффициенты линейного преобразования
+var lc = [148,32,133,16,194,192,1,251,1,192,194,16,133,32,148,1];
+
+// умножение в GF(2^8), многочлен p(x) = x^8+x^7+x^6+x+1
+function gfMul(a, b) {
+    var p = 0;
+    for (var i = 0; i < 8; i++) {
+        if (b & 1) p ^= a;
+        var hi = a & 0x80;
+        a = (a << 1) & 0xFF;
+        if (hi) a ^= 0xC3;
+        b >>= 1;
+    }
+    return p;
+}
+
+// замена S
+function applyS(blk)    { return blk.map(function(x){ return pi[x]; }); }
+function applySInv(blk) { return blk.map(function(x){ return pi_inv[x]; }); }
+
+// XOR с ключом
+function applyX(k, blk) { return k.map(function(x,i){ return x ^ blk[i]; }); }
+
+// преобразование R
+function applyR(blk) {
+    var nb = 0;
+    for (var i = 0; i < 16; i++) nb ^= gfMul(blk[i], lc[i]);
+    return [nb].concat(blk.slice(0, 15));
+}
+
+// обратное R
+function applyRInv(blk) {
+    var tmp = blk.slice(1).concat([blk[0]]);
+    var nb = 0;
+    for (var i = 0; i < 16; i++) nb ^= gfMul(tmp[i], lc[i]);
+    tmp[15] = nb;
+    return tmp;
+}
+
+// L = R^16
+function applyL(blk) { var b = blk.slice(); for (var i = 0; i < 16; i++) b = applyR(b); return b; }
+function applyLInv(blk) { var b = blk.slice(); for (var i = 0; i < 16; i++) b = applyRInv(b); return b; }
+
+// развертка раундовых ключей
+function makeKeys(key) {
+    var k1 = key.slice(0, 16);
+    var k2 = key.slice(16, 32);
+    var keys = [k1, k2];
+    var consts = [];
+    for (var i = 1; i <= 32; i++) {
+        var c = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+        c[15] = i;
+        consts.push(applyL(c));
+    }
+    var a = k1.slice(), b = k2.slice();
+    for (var i = 0; i < 4; i++) {
+        for (var j = 0; j < 8; j++) {
+            var tmp = applyL(applyS(applyX(consts[8*i+j], a)));
+            var newA = applyX(tmp, b);
+            b = a;
+            a = newA;
+        }
+        keys.push(a.slice());
+        keys.push(b.slice());
+    }
+    return keys;
+}
+
+// зашифрование блока
+function encBlock(blk, rk) {
+    var s = blk.slice();
+    for (var i = 0; i < 9; i++) {
+        s = applyX(rk[i], s);
+        s = applyS(s);
+        s = applyL(s);
+    }
+    return applyX(rk[9], s);
+}
+
+// расшифрование блока
+function decBlock(blk, rk) {
+    var s = applyX(rk[9], blk.slice());
+    for (var i = 8; i >= 0; i--) {
+        s = applyLInv(s);
+        s = applySInv(s);
+        s = applyX(rk[i], s);
+    }
+    return s;
+}
+
+// PKCS#7
+function addPad(data) {
+    var n = 16 - (data.length % 16);
+    var res = new Uint8Array(data.length + n);
+    res.set(data);
+    for (var i = data.length; i < res.length; i++) res[i] = n;
+    return res;
+}
+
+function removePad(data) {
+    var n = data[data.length - 1];
+    if (n < 1 || n > 16) throw new Error("Неправильное дополнение");
+    for (var i = 0; i < n; i++) {
+        if (data[data.length - 1 - i] !== n) throw new Error("Неправильное дополнение");
+    }
+    return data.slice(0, data.length - n);
+}
+
+// Режим ECB
+function encECB(pt, rk) {
+    var d = addPad(pt);
+    var r = new Uint8Array(d.length);
+    for (var i = 0; i < d.length; i += 16) {
+        var enc = encBlock(Array.from(d.slice(i, i+16)), rk);
+        r.set(enc, i);
+    }
+    return r;
+}
+function decECB(ct, rk) {
+    if (ct.length % 16) throw new Error("Длина не кратна 16");
+    var r = new Uint8Array(ct.length);
+    for (var i = 0; i < ct.length; i += 16) {
+        var dec = decBlock(Array.from(ct.slice(i, i+16)), rk);
+        r.set(dec, i);
+    }
+    return removePad(r);
+}
+
+// Режим CBC
+function encCBC(pt, rk, iv) {
+    var d = addPad(pt);
+    var r = new Uint8Array(d.length);
+    var prev = iv.slice();
+    for (var i = 0; i < d.length; i += 16) {
+        var blk = Array.from(d.slice(i, i+16));
+        var xored = applyX(prev, blk);
+        var enc = encBlock(xored, rk);
+        r.set(enc, i);
+        prev = enc;
+    }
+    return r;
+}
+function decCBC(ct, rk, iv) {
+    if (ct.length % 16) throw new Error("Длина не кратна 16");
+    var r = new Uint8Array(ct.length);
+    var prev = iv.slice();
+    for (var i = 0; i < ct.length; i += 16) {
+        var blk = Array.from(ct.slice(i, i+16));
+        var dec = decBlock(blk, rk);
+        var plain = applyX(prev, dec);
+        r.set(plain, i);
+        prev = blk;
+    }
+    return removePad(r);
+}
+
+// Режим CTR (гаммирование со счетчиком)
+function incCounter(c) {
+    for (var k = 15; k >= 0; k--) {
+        c[k] = (c[k] + 1) & 0xFF;
+        if (c[k] !== 0) break;
+    }
+}
+function encCTR(pt, rk, iv) {
+    var r = new Uint8Array(pt.length);
+    var ctr = iv.slice();
+    for (var i = 0; i < pt.length; i += 16) {
+        var gamma = encBlock(ctr.slice(), rk);
+        var len = Math.min(16, pt.length - i);
+        for (var j = 0; j < len; j++) r[i+j] = pt[i+j] ^ gamma[j];
+        incCounter(ctr);
+    }
+    return r;
+}
+// расшифрование CTR = зашифрование CTR (симметричная операция)
+
+// Режим OFB (гаммирование с обратной связью по выходу)
+function encOFB(pt, rk, iv) {
+    var r = new Uint8Array(pt.length);
+    var reg = iv.slice();
+    for (var i = 0; i < pt.length; i += 16) {
+        reg = encBlock(reg, rk);
+        var len = Math.min(16, pt.length - i);
+        for (var j = 0; j < len; j++) r[i+j] = pt[i+j] ^ reg[j];
+    }
+    return r;
+}
+// расшифрование OFB = зашифрование OFB (симметричная операция)
+
+// Режим CFB (гаммирование с обратной связью по шифртексту)
+function encCFB(pt, rk, iv) {
+    var r = new Uint8Array(pt.length);
+    var prev = iv.slice();
+    for (var i = 0; i < pt.length; i += 16) {
+        var gamma = encBlock(prev, rk);
+        var len = Math.min(16, pt.length - i);
+        var cb = [];
+        for (var j = 0; j < len; j++) {
+            r[i+j] = pt[i+j] ^ gamma[j];
+            cb.push(r[i+j]);
+        }
+        for (var j = len; j < 16; j++) cb.push(0);
+        prev = cb;
+    }
+    return r;
+}
+function decCFB(ct, rk, iv) {
+    var r = new Uint8Array(ct.length);
+    var prev = iv.slice();
+    for (var i = 0; i < ct.length; i += 16) {
+        var gamma = encBlock(prev, rk);
+        var len = Math.min(16, ct.length - i);
+        var cb = [];
+        for (var j = 0; j < len; j++) {
+            cb.push(ct[i+j]);
+            r[i+j] = ct[i+j] ^ gamma[j];
+        }
+        for (var j = len; j < 16; j++) cb.push(0);
+        prev = cb;
+    }
+    return r;
+}
+function toHex(arr) {
+    var s = "";
+    for (var i = 0; i < arr.length; i++) s += (arr[i] < 16 ? "0" : "") + arr[i].toString(16);
+    return s;
+}
+function fromHex(s) {
+    var r = [];
+    for (var i = 0; i < s.length; i += 2) r.push(parseInt(s.substr(i, 2), 16));
+    return r;
+}
+function randBytes(n) {
+    var a = [];
+    for (var i = 0; i < n; i++) a.push(Math.floor(Math.random() * 256));
+    return a;
+}
+
+// UI
+var state = {
+    action: "encrypt",
+    mode: "ECB",
+    inType: "text",
+    file: null,
+    result: null
+};
+
+var modeDescs = {
+    ECB: "ECB - режим простой замены (блоки шифруются независимо)",
+    CBC: "CBC - режим с зацеплением (каждый блок связан с предыдущим, нужен IV)",
+    CTR: "CTR - режим гаммирования со счетчиком (нужен IV)",
+    OFB: "OFB - режим гаммирования с обратной связью по выходу (нужен IV)",
+    CFB: "CFB - режим гаммирования с обратной связью по шифртексту (нужен IV)"
+};
+
+function setAct(a) {
+    state.action = a;
+    var btns = document.getElementById("actGrp").children;
+    btns[0].className = (a == "encrypt") ? "sel" : "";
+    btns[1].className = (a == "decrypt") ? "sel" : "";
+    document.getElementById("goBtn").textContent = (a == "encrypt") ? "Зашифровать" : "Расшифровать";
+    document.getElementById("textIn").placeholder = (a == "encrypt")
+        ? "Введите текст..."
+        : "Введите hex-строку для расшифрования...";
+}
+
+function setMode(m) {
+    state.mode = m;
+    var btns = document.getElementById("modeGrp").children;
+    for (var i = 0; i < btns.length; i++) {
+        btns[i].className = (btns[i].textContent == m) ? "sel" : "";
+    }
+    document.getElementById("modeHint").textContent = modeDescs[m];
+    document.getElementById("ivBlock").style.display = (m == "ECB") ? "none" : "";
+}
+
+function setInType(t) {
+    state.inType = t;
+    var btns = document.getElementById("inGrp").children;
+    btns[0].className = (t == "text") ? "sel" : "";
+    btns[1].className = (t == "file") ? "sel" : "";
+    document.getElementById("textWrap").className = (t == "text") ? "" : "hidden";
+    document.getElementById("fileWrap").className = (t == "file") ? "" : "hidden";
+}
+
+function hexFilter(el, max) {
+    el.value = el.value.replace(/[^0-9a-fA-F]/g, "").slice(0, max);
+    var id = (el.id == "keyIn") ? "keyCnt" : "ivCnt";
+    var target = (el.id == "keyIn") ? 64 : 32;
+    var len = el.value.length;
+    var ce = document.getElementById(id);
+    ce.textContent = len + "/" + target;
+    ce.className = "hint " + ((len == target) ? "ok" : (len > 0) ? "warn" : "");
+}
+
+function genKey() {
+    var el = document.getElementById("keyIn");
+    el.value = toHex(randBytes(32));
+    hexFilter(el, 64);
+}
+
+function genIV() {
+    var el = document.getElementById("ivIn");
+    el.value = toHex(randBytes(16));
+    hexFilter(el, 32);
+}
+
+function pickFile(inp) {
+    state.file = inp.files[0];
+    if (state.file) {
+        document.getElementById("fileLbl").textContent = state.file.name + " (" + (state.file.size / 1024).toFixed(1) + " КБ)";
+        document.getElementById("fileArea").classList.add("picked");
+    }
+}
+
+function showErr(msg) {
+    var el = document.getElementById("errBox");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+}
+function hideErr() { document.getElementById("errBox").classList.add("hidden"); }
+
+function doProcess() {
+    hideErr();
+    document.getElementById("outBox").classList.add("hidden");
+
+    var keyVal = document.getElementById("keyIn").value.replace(/\s/g, "").toLowerCase();
+    if (keyVal.length != 64 || !/^[0-9a-f]+$/.test(keyVal)) {
+        showErr("Ключ: нужно 64 hex-символа (256 бит)");
+        return;
+    }
+
+    var ivArr = null;
+    if (state.mode != "ECB") {
+        var ivVal = document.getElementById("ivIn").value.replace(/\s/g, "").toLowerCase();
+        if (ivVal.length != 32 || !/^[0-9a-f]+$/.test(ivVal)) {
+            showErr("IV: нужно 32 hex-символа. Нажмите 'сгенерировать'.");
+            return;
+        }
+        ivArr = fromHex(ivVal);
+    }
+
+    var btn = document.getElementById("goBtn");
+    btn.disabled = true;
+    btn.textContent = "Обработка...";
+
+    setTimeout(function() {
+        try {
+            var rk = makeKeys(fromHex(keyVal));
+            var inputData;
+
+            if (state.inType == "text") {
+                var txt = document.getElementById("textIn").value;
+                if (state.action == "encrypt") {
+                    inputData = new TextEncoder().encode(txt);
+                } else {
+                    var clean = txt.replace(/\s/g, "");
+                    if (!/^[0-9a-fA-F]*$/.test(clean)) {
+                        showErr("Для расшифрования введите hex");
+                        throw "stop";
+                    }
+                    inputData = new Uint8Array(fromHex(clean));
+                }
+            } else {
+                if (!state.file) { showErr("Выберите файл"); throw "stop"; }
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    processData(new Uint8Array(e.target.result), rk, ivArr);
+                };
+                reader.readAsArrayBuffer(state.file);
+                return;
+            }
+
+            if (!inputData.length) { showErr("Нет данных"); throw "stop"; }
+            processData(inputData, rk, ivArr);
+        } catch(e) {
+            if (e != "stop") showErr("Ошибка: " + e.message);
+            btn.disabled = false;
+            btn.textContent = (state.action == "encrypt") ? "Зашифровать" : "Расшифровать";
+        }
+    }, 30);
+}
+
+function processData(data, rk, ivArr) {
+    var btn = document.getElementById("goBtn");
+    try {
+        var output;
+        var m = state.mode;
+        if (state.action == "encrypt") {
+            if (m == "ECB") output = encECB(data, rk);
+            else if (m == "CBC") output = encCBC(data, rk, ivArr);
+            else if (m == "CTR") output = encCTR(data, rk, ivArr);
+            else if (m == "OFB") output = encOFB(data, rk, ivArr);
+            else if (m == "CFB") output = encCFB(data, rk, ivArr);
+        } else {
+            if (m == "ECB") output = decECB(data, rk);
+            else if (m == "CBC") output = decCBC(data, rk, ivArr);
+            else if (m == "CTR") output = encCTR(data, rk, ivArr); // CTR симметричен
+            else if (m == "OFB") output = encOFB(data, rk, ivArr); // OFB симметричен
+            else if (m == "CFB") output = decCFB(data, rk, ivArr);
+        }
+
+        state.result = output;
+        var hex = toHex(output);
+
+        document.getElementById("outTitle").textContent = (state.action == "encrypt") ? "Шифртекст" : "Открытый текст";
+        document.getElementById("hexOut").textContent = hex;
+        document.getElementById("outMeta").textContent = output.length + " байт, режим " + state.mode;
+
+        var tw = document.getElementById("txtOutWrap");
+        if (state.action == "decrypt") {
+            try {
+                var decoded = new TextDecoder("utf-8", {fatal: true}).decode(output);
+                document.getElementById("txtOut").textContent = decoded;
+                tw.classList.remove("hidden");
+            } catch(e) {
+                tw.classList.add("hidden");
+            }
+        } else {
+            tw.classList.add("hidden");
+        }
+
+        document.getElementById("outBox").classList.remove("hidden");
+    } catch(e) {
+        showErr("Ошибка: " + e.message);
+    }
+
+    btn.disabled = false;
+    btn.textContent = (state.action == "encrypt") ? "Зашифровать" : "Расшифровать";
+}
+
+function copyHex() {
+    var hex = document.getElementById("hexOut").textContent;
+    if (navigator.clipboard) navigator.clipboard.writeText(hex);
+}
+
+function downloadRes() {
+    if (!state.result) return;
+    var blob = new Blob([state.result], {type: "application/octet-stream"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (state.action == "encrypt") ? "encrypted.bin" : "decrypted.bin";
+    a.click();
+    URL.revokeObjectURL(a.href);
+}
+
+function runTest() {
+    var key = [0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff,0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77,
+               0xfe,0xdc,0xba,0x98,0x76,0x54,0x32,0x10,0x01,0x23,0x45,0x67,0x89,0xab,0xcd,0xef];
+    var pt = [0x11,0x22,0x33,0x44,0x55,0x66,0x77,0x00,0xff,0xee,0xdd,0xcc,0xbb,0xaa,0x99,0x88];
+    var expected = [0x7f,0x67,0x9d,0x90,0xbe,0xbc,0x24,0x30,0x5a,0x46,0x8d,0x42,0xb9,0xd4,0xed,0xcd];
+
+    var rk = makeKeys(key);
+    var ct = encBlock(pt, rk);
+    var dec = decBlock(ct, rk);
+    var encOk = true, decOk = true;
+    for (var i = 0; i < 16; i++) {
+        if (ct[i] != expected[i]) encOk = false;
+        if (dec[i] != pt[i]) decOk = false;
+    }
+
+    var html = "";
+    html += '<div class="' + (encOk ? "test-ok" : "test-fail") + '">' + (encOk ? "[OK]" : "[FAIL]") + " Зашифрование: " + toHex(ct) + "</div>";
+    html += '<div class="' + (decOk ? "test-ok" : "test-fail") + '">' + (decOk ? "[OK]" : "[FAIL]") + " Расшифрование: " + toHex(dec) + "</div>";
+    html += '<div class="test-muted" style="margin-top:6px">Эталон: 7f679d90bebc24305a468d42b9d4edcd</div>';
+    html += '<div class="test-muted" style="margin-top:8px">Раундовые ключи:</div>';
+    for (var i = 0; i < rk.length; i++) {
+        html += '<div class="test-muted">K' + (i+1 < 10 ? " " : "") + (i+1) + " = " + toHex(rk[i]) + "</div>";
+    }
+
+    document.getElementById("testBox").innerHTML = html;
+    document.getElementById("testBox").classList.remove("hidden");
+}
+
+// при загрузке скрываем IV (ECB по умолчанию)
+setMode("ECB");
+</script>
+</body>
+</html>
